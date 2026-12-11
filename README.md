@@ -14,6 +14,7 @@ Cline Agent 可攜式工具組。集中管理 Proxy、Telegram 連線與相關�
 | `proxy/secret_patterns.json` | 遮罩規則設定（不含任何金鑰） |
 | `telegram/agent.sh` | Telegram 連線的啟動、停止、重啟、狀態腳本 |
 | `scripts/install.sh` | 新主機安裝腳本：建立執行期目錄、相容連結、設定開機自動啟動 |
+| `scripts/new_github_repo.sh` | 一鍵建立 GitHub 私有倉庫並推送本機專案（用 `gh` OAuth 登入，不需要手動貼 PAT） |
 | `runtime/` | 執行期檔案（記錄檔、程序檔、遮罩對照表加密檔），不納入版控 |
 
 ## 快速使用
@@ -42,6 +43,22 @@ bash ~/work/cline_agent_kit/telegram/agent.sh status
 3. 執行安裝前檢查：`bash scripts/install.sh --check`
 4. 執行安裝：`bash scripts/install.sh`（會建立 `runtime/`、相容連結 `~/proxy.py`、`~/proxy.sh`、`~/test-proxy.sh`、`~/agent.sh`，並設定開機自動啟動 Proxy；都不會覆寫已存在的檔案）。
 5. 啟動並測試：`bash proxy/proxy.sh start && bash proxy/test_proxy.sh`
+
+## 新專案建 GitHub 倉庫（不用再貼 Token）
+
+`gh` 已以免 sudo 方式裝在 `~/.local/bin/gh`。只需登入一次，之後我就能直接幫你建私有倉庫，你完全不用再給 Token：
+
+```bash
+# 只需執行一次（會顯示裝置碼，去 https://github.com/login/device 輸入授權即可，Token 不經過 Telegram）
+~/.local/bin/gh auth login --hostname github.com --git-protocol ssh --web --skip-ssh-key
+~/.local/bin/gh auth status   # 確認顯示帳號 vfhhu-dot
+
+# 之後我建新專案時會這樣用（一鍵建私有倉庫 + 自動推送；本機目錄預設 ~/work/<專案名>）
+bash ~/work/cline_agent_kit/scripts/new_github_repo.sh <專案名> [--local <路徑>] [--public] [--description "說明"]
+bash ~/work/cline_agent_kit/scripts/new_github_repo.sh demo_app --dry-run   # 先看將執行的指令，不真的建立
+```
+
+> 提醒：之前貼在對話裡的 PAT 都當已曝光，請到 GitHub 刪掉；`gh` 的 OAuth Token 由它自己保管，我看不到也拿不到。
 
 ## 注意事項
 
