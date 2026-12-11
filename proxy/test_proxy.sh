@@ -23,8 +23,8 @@ echo "GET /models -> HTTP $code"
 echo
 echo "=== 步驟 2-4: 經 Proxy 打 chat/completions (簡單 / 工具 / 串流 / 壞 tools[22]) ==="
 python3 - << 'PY'
-import json, sys, urllib.request, urllib.error
-providers = json.load(open('/home/clineuser/.cline/data/settings/providers.json'))
+import json, os, sys, urllib.request, urllib.error
+providers = json.load(open(os.path.expanduser('~/.cline/data/settings/providers.json')))
 key = providers['providers'].get('openai-compatible', {}).get('settings', {}).get('apiKey') \
    or providers['providers']['openrouter']['settings']['apiKey']
 fails = []

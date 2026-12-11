@@ -51,7 +51,7 @@ bash ~/work/cline_agent_kit/telegram/agent.sh status
 ```bash
 # 只需執行一次（會顯示裝置碼，去 https://github.com/login/device 輸入授權即可，Token 不經過 Telegram）
 ~/.local/bin/gh auth login --hostname github.com --git-protocol ssh --web --skip-ssh-key
-~/.local/bin/gh auth status   # 確認顯示帳號 vfhhu-dot
+~/.local/bin/gh auth status   # 確認已登入且帳號正確
 
 # 之後我建新專案時會這樣用（一鍵建私有倉庫 + 自動推送；本機目錄預設 ~/work/<專案名>）
 bash ~/work/cline_agent_kit/scripts/new_github_repo.sh <專案名> [--local <路徑>] [--public] [--description "說明"]
@@ -62,6 +62,7 @@ bash ~/work/cline_agent_kit/scripts/new_github_repo.sh demo_app --dry-run   # �
 
 ## 注意事項
 
+- Proxy 僅供本機使用：`proxy.py` 只綁 `127.0.0.1:8787` 且不驗證來訪身分，不要改綁 `0.0.0.0` 對外開放。
 - 金鑰與機密資訊**絕不**寫入本專案，也**絕不**上傳到 GitHub：
   - Telegram Token 存放於 `~/.config/cline/telegram.env`（權限 600）
   - Provider 的 API Key 存放於 `~/.cline/data/settings/providers.json`
