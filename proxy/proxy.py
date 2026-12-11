@@ -255,6 +255,46 @@ def unredact_obj(obj):
     else:
         return obj
 
+def unredact_reply_only(obj):
+    """【待驗證】只還原會給使用者看的文字欄位，tool_calls 參數保持遮罩。
+
+    狀態：2026-12-11 已改寫，待使用者實際測試確認後移除本標記。
+
+    原則：tool_call 要分流——本地工具執行前由 plugin 還原，
+    網路工具不還原。proxy 這層若無條件還原 tool_calls 參數，
+    會把 <redacted:secret#N> 先換回真值再交給工具，等於把密鑰
+    送出去（違反「網路不還原」）。故此處只還原：
+      - choices[].message.content（一般文字回覆，非串流）
+      - choices[].delta.content（串流時由呼叫端逐行處理，不走此函式）
+    其餘欄位（tool_calls、arguments 等）原樣保持遮罩。
+    """
+    if not isinstance(obj, dict):
+        return obj
+    out = dict(obj)
+    choices = out.get("choices")
+    if isinstance(choices, list):
+        new_choices = []
+        for ch in choices:
+            if not isinstance(ch, dict):
+                new_choices.append(ch)
+                continue
+            ch2 = dict(ch)
+            msg = ch2.get("message")
+            if isinstance(msg, dict):
+                msg2 = dict(msg)
+                content = msg2.get("content")
+                if isinstance(content, str):
+                    msg2["content"] = unredact_text(content)
+                # tool_calls 保持遮罩，不還原
+                ch2["message"] = msg2
+            new_choices.append(ch2)
+        out["choices"] = new_choices
+    return out
+
+def sse_line_has_tool_call(line_text):
+    """判斷一行 SSE 是否含 tool_calls 片段（串流時跳過還原）。"""
+    return "tool_calls" in line_text or "function_call" in line_text
+
 class ProxyHandler(http.server.BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
@@ -359,6 +399,8 @@ class ProxyHandler(http.server.BaseHTTPRequestHandler):
                     # Line-buffered SSE forwarding: placeholder "<redacted:secret#N>"
                     # never contains "\n", so unredacting whole lines is safe and
                     # cannot split a placeholder across writes.
+                    # 只還原一般文字行；含 tool_calls 的行保持遮罩，避免把
+                    # 占位符換回真值後再交給工具執行（網路工具會外送）。
                     buf = b""
                     try:
                         while True:
@@ -368,10 +410,19 @@ class ProxyHandler(http.server.BaseHTTPRequestHandler):
                             buf += chunk
                             while b"\n" in buf:
                                 line, buf = buf.split(b"\n", 1)
-                                self.wfile.write(unredact_text(line.decode("utf-8", "replace")).encode("utf-8") + b"\n")
+                                text_line = line.decode("utf-8", "replace")
+                                if sse_line_has_tool_call(text_line):
+                                    out_line = text_line
+                                else:
+                                    out_line = unredact_text(text_line)
+                                self.wfile.write(out_line.encode("utf-8") + b"\n")
                                 self.wfile.flush()
                         if buf:
-                            self.wfile.write(unredact_text(buf.decode("utf-8", "replace")).encode("utf-8"))
+                            tail_text = buf.decode("utf-8", "replace")
+                            if sse_line_has_tool_call(tail_text):
+                                self.wfile.write(tail_text.encode("utf-8"))
+                            else:
+                                self.wfile.write(unredact_text(tail_text).encode("utf-8"))
                             self.wfile.flush()
                     except (BrokenPipeError, ConnectionResetError) as e:
                         dbg(f"client disconnected during stream: {e!r}")
@@ -390,7 +441,8 @@ class ProxyHandler(http.server.BaseHTTPRequestHandler):
                 if "application/json" in rct and resp_body:
                     try:
                         j = json.loads(resp_body)
-                        j = unredact_obj(j)
+                        # 只還原回覆文字；tool_calls 參數保持遮罩（由 plugin 分流還原/阻擋）
+                        j = unredact_reply_only(j)
                         resp_body = json.dumps(j, ensure_ascii=False).encode("utf-8")
                     except Exception:
                         pass
