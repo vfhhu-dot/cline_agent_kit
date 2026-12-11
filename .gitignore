@@ -1,0 +1,14 @@
+# 執行期檔案，不納入版控
+runtime/
+*.log
+*.pid
+
+# 機密資訊，絕對不可上傳
+*.env
+telegram.env
+masker_map.json.enc
+masker-map.json.enc
+
+# Python
+__pycache__/
+*.pyc

@@ -1,0 +1,144 @@
+#!/bin/bash
+
+# =====================================================================
+# Cline LLM Proxy 自動化維運控制腳本 (cline_agent_kit)
+# =====================================================================
+KIT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+PROXY_SCRIPT="$KIT_DIR/proxy/proxy.py"
+LOG_FILE="$KIT_DIR/runtime/proxy.log"
+PID_FILE="$KIT_DIR/runtime/proxy.pid"
+
+# 檢查 Proxy 進程是否存在
+get_pid() {
+    if [ -f "$PID_FILE" ]; then
+        local pid=$(cat "$PID_FILE" 2>/dev/null)
+        if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
+            echo "$pid"
+            return 0
+        fi
+    fi
+    # 回退：用 pgrep 找 — 必須逐個核對 argv，否則會撞到執行緊嘅 shell 本身條 command line
+    local p
+    for p in $(pgrep -f 'proxy[.]py' 2>/dev/null); do
+        [ "$p" = "$$" ] && continue
+        [ -r "/proc/$p/cmdline" ] || continue
+        local argv0 argv1
+        IFS= read -r -d '' argv0 < "/proc/$p/cmdline" 2>/dev/null || continue
+        IFS= read -r -d '' argv1 < <(tail -c +$(( ${#argv0} + 2 )) "/proc/$p/cmdline" 2>/dev/null) || true
+        case "$argv0" in *python*) : ;; *) continue ;; esac
+        case "$argv1" in *"/proxy/proxy.py"|*"/proxy.py") echo "$p"; return 0 ;; esac
+    done
+    return 1
+}
+
+# 啟動 Proxy
+start() {
+    local pid=$(get_pid)
+    if [ -n "$pid" ]; then
+        echo "⚠️  Proxy 已經在背景運行中 (PID: $pid)，無需重複啟動。"
+        return 0
+    fi
+
+    echo "🚀 正在啟動 Cline LLM Proxy 背景常駐服務..."
+    mkdir -p "$KIT_DIR/runtime"
+
+    # 啟動 proxy.py，重定向輸出到日誌（PROXY_DEBUG=1 記錄請求摘要，不記錄 secret 明文）
+    PROXY_DEBUG=1 nohup python3 "$PROXY_SCRIPT" >> "$LOG_FILE" 2>&1 &
+    local new_pid=$!
+    echo "$new_pid" > "$PID_FILE"
+
+    sleep 2
+
+    if kill -0 "$new_pid" 2>/dev/null; then
+        echo "✅ Proxy 啟動成功！正在背景長跑 (PID: $new_pid)"
+        echo "📝 日誌持續記錄於: $LOG_FILE"
+        echo "🌐 監聽端口: 8787 (轉發至 openrouter.ai)"
+    else
+        echo "❌ 啟動失敗，請輸入 'cat $LOG_FILE' 檢查錯誤日誌。"
+        rm -f "$PID_FILE"
+        return 1
+    fi
+}
+
+# 停止 Proxy
+stop() {
+    local pid=$(get_pid)
+    if [ -z "$pid" ]; then
+        echo "🔴 Proxy 目前未在運行。"
+        return 0
+    fi
+
+    echo "🛑 正在停止 Proxy (PID: $pid)..."
+    kill "$pid" 2>/dev/null
+    sleep 1
+
+    if kill -0 "$pid" 2>/dev/null; then
+        echo "⚡ 強制終止..."
+        kill -9 "$pid" 2>/dev/null
+        sleep 1
+    fi
+
+    rm -f "$PID_FILE"
+    echo "🔒 Proxy 已安全下線。"
+}
+
+# 重啟 Proxy
+restart() {
+    echo "🔄 正在重啟 Proxy..."
+    stop
+    sleep 1
+    start
+}
+
+# 狀態查詢
+status() {
+    local pid=$(get_pid)
+    if [ -n "$pid" ]; then
+        echo "🟢 [運行中] Proxy 狀態正常！"
+        echo "   - 進程 PID: $pid"
+        local mem_mb=$(ps -p "$pid" -o rss= 2>/dev/null | awk '{print int($1/1024)}')
+        if [ -n "$mem_mb" ]; then
+            echo "   - 記憶體佔用: ${mem_mb} MB"
+        fi
+        echo "   - 監聽端口: 8787"
+        echo "   - 目標轉發: https://openrouter.ai/api/v1"
+        echo "   - 最新日誌摘要:"
+        tail -n 5 "$LOG_FILE" 2>/dev/null | sed 's/^/      /'
+    else
+        echo "🔴 [已停止] Proxy 目前處於休眠狀態。"
+    fi
+}
+
+# 查看日誌
+logs() {
+    if [ -f "$LOG_FILE" ]; then
+        tail -f "$LOG_FILE"
+    else
+        echo "❌ 日誌檔案不存在: $LOG_FILE"
+    fi
+}
+
+# 主程式
+case "$1" in
+    start)
+        start
+        ;;
+    stop)
+        stop
+        ;;
+    restart)
+        restart
+        ;;
+    status)
+        status
+        ;;
+    logs)
+        logs
+        ;;
+    *)
+        echo "💡 使用指南: $0 {start|stop|restart|status|logs}"
+        exit 1
+        ;;
+esac
+
+exit 0
