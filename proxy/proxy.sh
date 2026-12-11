@@ -65,7 +65,8 @@ start() {
 # 停止 Proxy
 # 只針對 stop 做結束確認：送 SIGTERM 後輪詢等進程真的結束；殭屍(Z)視同已結束
 # (nohup 的子行程父行程是 pid 1，kill -0 對殭屍仍回成功，不能只用 kill -0)。
-# 有上限時間，到點升級 SIGKILL，再超過就直接當已結束往下走，不在自動化流程卡死。
+# 總上限 60 秒(SIGTERM 40 秒 + SIGKILL 後 20 秒)，到點升級 SIGKILL，再超過就直接
+# 當已結束往下走，不在自動化流程卡死。
 stop() {
     local pid=$(get_pid)
     if [ -z "$pid" ]; then
@@ -77,7 +78,7 @@ stop() {
     kill "$pid" 2>/dev/null
 
     local waited=0
-    while [ "$waited" -lt 10 ]; do
+    while [ "$waited" -lt 40 ]; do
         if ! kill -0 "$pid" 2>/dev/null; then
             break
         fi
@@ -106,7 +107,7 @@ stop() {
         echo "⚡ SIGTERM 後仍在運行，升級 SIGKILL (PID: $pid)..."
         kill -9 "$pid" 2>/dev/null
         waited=0
-        while [ "$waited" -lt 5 ]; do
+        while [ "$waited" -lt 20 ]; do
             if ! kill -0 "$pid" 2>/dev/null; then
                 break
             fi
