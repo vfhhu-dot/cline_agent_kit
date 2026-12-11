@@ -5,15 +5,25 @@
 # =====================================================================
 SCRIPT_PATH="$(readlink -f "${BASH_SOURCE[0]}" 2>/dev/null || echo "${BASH_SOURCE[0]}")"
 SCRIPT_DIR="$(cd "$(dirname "$SCRIPT_PATH")" && pwd)"
-KIT_DIR="$(dirname "$SCRIPT_DIR")"
-RUNTIME_DIR="$KIT_DIR/runtime"
+# log / pid 放 $HOME/runtime，不放 ~/work（避免執行期檔案混進專案目錄）；可用 AGENT_RUNTIME_DIR 覆寫
+RUNTIME_DIR="${AGENT_RUNTIME_DIR:-$HOME/runtime}"
 LOG_FILE="$RUNTIME_DIR/cline_connect.log"
+PID_FILE="$RUNTIME_DIR/cline_connect.pid"
 mkdir -p "$RUNTIME_DIR"
 # Token/ID 改由私有 env 檔載入（權限 600），不寫死在腳本裡
 set -a; source "$HOME/.config/cline/telegram.env"; set +a
 
-# 檢查目前負責 Telegram 連線的主進程是否存在
+# 檢查目前負責 Telegram 連線的主進程是否存在（優先讀 PID_FILE，失效自動清除，再用 pgrep 回退）
 get_pid() {
+    if [ -f "$PID_FILE" ]; then
+        local pid
+        pid=$(cat "$PID_FILE" 2>/dev/null)
+        if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
+            echo "$pid"
+            return 0
+        fi
+        rm -f "$PID_FILE"
+    fi
     pgrep -f "cline connect telegram" | head -n 1
 }
 
@@ -29,6 +39,7 @@ case "$1" in
             sleep 2
             PID=$(get_pid)
             if [ ! -z "$PID" ]; then
+                echo "$PID" > "$PID_FILE"
                 echo "✅ AI Agent 啟動成功！正在背景長跑 (PID: $PID)"
                 echo "📝 日誌持續記錄於: $LOG_FILE"
             else
@@ -47,6 +58,7 @@ case "$1" in
         # 採用您指定的官方醫生修復語法
         cline doctor fix > /dev/null 2>&1
         sleep 1
+        rm -f "$PID_FILE"
         echo "🔒 AI Agent 已安全下線並釋放 1C2G 主機資源。"
         ;;
         
@@ -57,7 +69,7 @@ case "$1" in
             echo "   - 進程 PID: $PID"
             echo "   - 記憶體佔用: $(ps -p $PID -o rss= | awk '{print int($1/1024)}') MB (完美契合 1C2G)"
             echo "   - 最新日誌摘要:"
-            tail -n 5 "$LOG_FILE"
+            tail -n 5 "$LOG_FILE" 2>/dev/null
         else
             echo "🔴 [已停止] AI Agent 目前在主機內處於休眠狀態。"
         fi
@@ -70,6 +82,7 @@ case "$1" in
         sleep 3
         PID=$(get_pid)
         if [ ! -z "$PID" ]; then
+            echo "$PID" > "$PID_FILE"
             echo "✅ AI Agent 重新上線成功！(新 PID: $PID)"
         else
             echo "❌ 重啟失敗，請執行 'bash $SCRIPT_DIR/agent.sh start' 或檢查日誌。"
