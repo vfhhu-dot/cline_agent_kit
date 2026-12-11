@@ -3,10 +3,12 @@
 # =====================================================================
 # Cline LLM Proxy 自動化維運控制腳本 (cline_agent_kit)
 # =====================================================================
-KIT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-PROXY_SCRIPT="$KIT_DIR/proxy.py"
-LOG_FILE="$KIT_DIR/runtime/proxy.log"
-PID_FILE="$KIT_DIR/runtime/proxy.pid"
+KIT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+PROXY_SCRIPT="$KIT_DIR/proxy/proxy.py"
+# log / pid 放 $HOME/runtime，不放 ~/work（避免執行期檔案混進專案目錄）；可用 PROXY_RUNTIME_DIR 覆寫
+RUNTIME_DIR="${PROXY_RUNTIME_DIR:-$HOME/runtime}"
+LOG_FILE="$RUNTIME_DIR/proxy.log"
+PID_FILE="$RUNTIME_DIR/proxy.pid"
 
 # 檢查 Proxy 進程是否存在
 get_pid() {
@@ -40,7 +42,7 @@ start() {
     fi
 
     echo "🚀 正在啟動 Cline LLM Proxy 背景常駐服務..."
-    mkdir -p "$KIT_DIR/runtime"
+    mkdir -p "$RUNTIME_DIR"
 
     # 啟動 proxy.py，重定向輸出到日誌（PROXY_DEBUG=1 記錄請求摘要，不記錄 secret 明文）
     PROXY_DEBUG=1 nohup python3 "$PROXY_SCRIPT" >> "$LOG_FILE" 2>&1 &

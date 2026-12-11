@@ -15,7 +15,7 @@ Cline Agent 可攜式工具組。集中管理 Proxy、Telegram 連線與相關�
 | `telegram/agent.sh` | Telegram 連線的啟動、停止、重啟、狀態腳本 |
 | `scripts/install.sh` | 新主機安裝腳本：建立執行期目錄、相容連結、設定開機自動啟動 |
 | `scripts/new_github_repo.sh` | 一鍵建立 GitHub 私有倉庫並推送本機專案（用 `gh` OAuth 登入，不需要手動貼 PAT） |
-| `runtime/` | 執行期檔案（記錄檔、程序檔、遮罩對照表加密檔），不納入版控 |
+| `~/runtime/`（不放本專案內） | 執行期檔案：`proxy.log`、`proxy.pid`、`cline_connect.log`、`cline_connect.pid`、`masker_map.json.enc`，不納入版控 |
 
 ## 快速使用
 
@@ -41,7 +41,7 @@ bash ~/work/cline_agent_kit/telegram/agent.sh status
 1. 在舊主機將整個 `cline_agent_kit` 資料夾複製到新主機相同位置（例如 `~/work/cline_agent_kit`）。
 2. 確認 Cline 已安裝，並已設定 `openai-compatible` Provider 指向 `http://localhost:8787`。
 3. 執行安裝前檢查：`bash scripts/install.sh --check`
-4. 執行安裝：`bash scripts/install.sh`（會建立 `runtime/`、相容連結 `~/proxy.py`、`~/proxy.sh`、`~/test-proxy.sh`、`~/agent.sh`，並設定開機自動啟動 Proxy；都不會覆寫已存在的檔案）。
+4. 執行安裝：`bash scripts/install.sh`（會建立 `~/runtime/`、相容連結 `~/proxy.py`、`~/proxy.sh`、`~/test-proxy.sh`、`~/agent.sh`，並設定開機自動啟動 Proxy；都不會覆寫已存在的檔案）。log、pid 與遮罩對照表都放在 `~/runtime/`，不放專案目錄內。
 5. 啟動並測試：`bash proxy/proxy.sh start && bash proxy/test_proxy.sh`
 
 ## 新專案建 GitHub 倉庫（不用再貼 Token）
@@ -65,8 +65,8 @@ bash ~/work/cline_agent_kit/scripts/new_github_repo.sh demo_app --dry-run   # �
 - 金鑰與機密資訊**絕不**寫入本專案，也**絕不**上傳到 GitHub：
   - Telegram Token 存放於 `~/.config/cline/telegram.env`（權限 600）
   - Provider 的 API Key 存放於 `~/.cline/data/settings/providers.json`
-  - Proxy 的遮罩對照表加密檔存放於 `runtime/masker_map.json.enc`
-- `runtime/` 已列入 `.gitignore`，不會被版控。
+  - Proxy 的遮罩對照表加密檔存放於 `~/runtime/masker_map.json.enc`（不在本專案內）
+- 本專案的 `.gitignore` 仍列有 `runtime/`、`*.log`、`*.pid` 作為雙重保險，但執行期檔案實際寫到 `~/runtime/`，專案內不再建立 `runtime/` 目錄。
 - 目前另外兩個專案（不在本資料夾內）：
   - `~/work/PrivacyGuard`：Android 防窺 App
   - `~/work/agent_memory`：Agent 長期記憶備份倉庫（本機目錄名稱若為 `agent-memory`，為歷史命名；遷移時建議改名為 `agent_memory` 以統一習慣）

@@ -2,11 +2,12 @@
 # cline_agent_kit 新主機安裝腳本
 # 用法:
 #   bash scripts/install.sh --check   # 只檢查，不修改任何東西
-#   bash scripts/install.sh           # 建立 runtime、相容連結、設定開機自動啟動(不覆寫已存在檔案)
+#   bash scripts/install.sh           # 建立 ~/runtime、相容連結、設定開機自動啟動(不覆寫已存在檔案)
 set -u
 
 KIT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-RUNTIME_DIR="$KIT_DIR/runtime"
+# 執行期檔案（log、pid、遮罩對照表）放 $HOME/runtime，不放 ~/work 專案目錄
+RUNTIME_DIR="${PROXY_RUNTIME_DIR:-$HOME/runtime}"
 mkdir -p "$RUNTIME_DIR"
 
 CHECK_ONLY=0
@@ -65,7 +66,7 @@ link_if_absent "$KIT_DIR/proxy/test_proxy.sh" "$HOME/test-proxy.sh"
 link_if_absent "$KIT_DIR/telegram/agent.sh" "$HOME/agent.sh"
 
 echo "[7] 設定開機自動啟動 Proxy (crontab @reboot)..."
-REBOOT_LINE="@reboot PROXY_DEBUG=1 /usr/bin/python3 $KIT_DIR/proxy/proxy.py >> $KIT_DIR/runtime/proxy.log 2>&1"
+REBOOT_LINE="@reboot PROXY_DEBUG=1 /usr/bin/python3 $KIT_DIR/proxy/proxy.py >> $RUNTIME_DIR/proxy.log 2>&1"
 if crontab -l 2>/dev/null | grep -qF "$KIT_DIR/proxy/proxy.py"; then
   echo "    SKIP (已存在 @reboot 設定)"
 else

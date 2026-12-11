@@ -52,7 +52,7 @@ broken = [{"type":"function","function":{"name":f"tool_{i}","description":"d","p
 call('broken-tool22 ', {"model":"openrouter/free","messages":[{"role":"user","content":"hi, say pong only."}],"max_tokens":20,"stream":True,"tools":broken,"tool_choice":"auto"})
 sys.exit(1 if fails else 0)
 PY
-[ $? -eq 0 ] || { echo "FAIL: 上述有測試未通過，請看 $KIT_DIR/runtime/proxy.log 最後幾行"; exit 1; }
+[ $? -eq 0 ] || { echo "FAIL: 上述有測試未通過，請看 ${PROXY_RUNTIME_DIR:-$HOME/runtime}/proxy.log 最後幾行"; exit 1; }
 
 echo
 echo "=== 步驟 5: 真實 Cline CLI 經 Proxy ==="
@@ -67,7 +67,7 @@ fi
 
 echo
 echo "=== 步驟 6: Proxy 記錄檔最近結果 ==="
-grep -E 'proxy-debug' "$KIT_DIR/runtime/proxy.log" | tail -n 6
+grep -E 'proxy-debug' "${PROXY_RUNTIME_DIR:-$HOME/runtime}/proxy.log" | tail -n 6
 
 echo
 echo "✅ 全部通過: Proxy 正常，沒有問題。"

@@ -6,7 +6,9 @@ from pathlib import Path
 PORT = 8787
 TARGET_BASE = "https://openrouter.ai/api/v1"
 KIT_DIR = Path(__file__).resolve().parent.parent
-RUNTIME_DIR = KIT_DIR / "runtime"
+# 執行期檔案（log、pid、遮罩對照表）一律放 ~/runtime，不放 ~/work 專案目錄；
+# 可用環境變數 PROXY_RUNTIME_DIR 覆寫（proxy.sh 與此處預設值須一致）
+RUNTIME_DIR = Path(os.environ.get("PROXY_RUNTIME_DIR") or Path.home() / "runtime")
 CONF_DIR = Path(os.path.expanduser("~/.cline"))
 PATTERNS_FILE = Path(__file__).resolve().parent / "secret_patterns.json"
 MAP_FILE = RUNTIME_DIR / "masker_map.json.enc"
