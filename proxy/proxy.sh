@@ -63,6 +63,9 @@ start() {
 }
 
 # 停止 Proxy
+# 只針對 stop 做結束確認：送 SIGTERM 後輪詢等進程真的結束；殭屍(Z)視同已結束
+# (nohup 的子行程父行程是 pid 1，kill -0 對殭屍仍回成功，不能只用 kill -0)。
+# 有上限時間，到點升級 SIGKILL，再超過就直接當已結束往下走，不在自動化流程卡死。
 stop() {
     local pid=$(get_pid)
     if [ -z "$pid" ]; then
@@ -72,15 +75,59 @@ stop() {
 
     echo "🛑 正在停止 Proxy (PID: $pid)..."
     kill "$pid" 2>/dev/null
-    sleep 1
 
-    if kill -0 "$pid" 2>/dev/null; then
-        echo "⚡ 強制終止..."
-        kill -9 "$pid" 2>/dev/null
+    local waited=0
+    while [ "$waited" -lt 10 ]; do
+        if ! kill -0 "$pid" 2>/dev/null; then
+            break
+        fi
+        local state=""
+        if [ -r "/proc/$pid/stat" ]; then
+            state=$(awk '{print $3}' "/proc/$pid/stat" 2>/dev/null)
+        fi
+        if [ "$state" = "Z" ]; then
+            break
+        fi
         sleep 1
-    fi
+        waited=$((waited + 1))
+    done
 
     rm -f "$PID_FILE"
+
+    if kill -0 "$pid" 2>/dev/null; then
+        local state=""
+        if [ -r "/proc/$pid/stat" ]; then
+            state=$(awk '{print $3}' "/proc/$pid/stat" 2>/dev/null)
+        fi
+        if [ "$state" = "Z" ]; then
+            echo "🔒 Proxy 已安全下線。(殭屍進程，pid 已失效)"
+            return 0
+        fi
+        echo "⚡ SIGTERM 後仍在運行，升級 SIGKILL (PID: $pid)..."
+        kill -9 "$pid" 2>/dev/null
+        waited=0
+        while [ "$waited" -lt 5 ]; do
+            if ! kill -0 "$pid" 2>/dev/null; then
+                break
+            fi
+            local state2=""
+            if [ -r "/proc/$pid/stat" ]; then
+                state2=$(awk '{print $3}' "/proc/$pid/stat" 2>/dev/null)
+            fi
+            if [ "$state2" = "Z" ]; then
+                break
+            fi
+            sleep 1
+            waited=$((waited + 1))
+        done
+        if kill -0 "$pid" 2>/dev/null; then
+            echo "⚠️ Proxy 仍未確認結束 (PID: $pid)，已逾時，視同已停止，請手動確認。"
+        else
+            echo "🔒 Proxy 已安全下線。"
+        fi
+        return 0
+    fi
+
     echo "🔒 Proxy 已安全下線。"
 }
 
