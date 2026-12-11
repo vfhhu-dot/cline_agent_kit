@@ -456,6 +456,6 @@ class _Server(socketserver.ThreadingTCPServer):
 if __name__ == "__main__":
     load_map()
     save_map()
-    with _Server(("0.0.0.0", PORT), ProxyHandler) as httpd:
+    with _Server(("127.0.0.1", PORT), ProxyHandler) as httpd:
         print(f"Proxy listening on :{PORT}", flush=True)
         httpd.serve_forever()
