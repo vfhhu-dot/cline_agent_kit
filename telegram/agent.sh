@@ -3,8 +3,12 @@
 # =====================================================================
 # ⚙️ 萬能 AI Agent 自動化維運控制腳本 (針對 1C2G 輕量主機優化)
 # =====================================================================
-KIT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-LOG_FILE="$KIT_DIR/cline_connect.log"
+SCRIPT_PATH="$(readlink -f "${BASH_SOURCE[0]}" 2>/dev/null || echo "${BASH_SOURCE[0]}")"
+SCRIPT_DIR="$(cd "$(dirname "$SCRIPT_PATH")" && pwd)"
+KIT_DIR="$(dirname "$SCRIPT_DIR")"
+RUNTIME_DIR="$KIT_DIR/runtime"
+LOG_FILE="$RUNTIME_DIR/cline_connect.log"
+mkdir -p "$RUNTIME_DIR"
 # Token/ID 改由私有 env 檔載入（權限 600），不寫死在腳本裡
 set -a; source "$HOME/.config/cline/telegram.env"; set +a
 
@@ -68,7 +72,7 @@ case "$1" in
         if [ ! -z "$PID" ]; then
             echo "✅ AI Agent 重新上線成功！(新 PID: $PID)"
         else
-            echo "❌ 重啟失敗，請執行 'bash $KIT_DIR/telegram/agent.sh start' 或檢查日誌。"
+            echo "❌ 重啟失敗，請執行 'bash $SCRIPT_DIR/agent.sh start' 或檢查日誌。"
         fi
         ;;
         

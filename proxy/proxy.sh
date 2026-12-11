@@ -3,8 +3,8 @@
 # =====================================================================
 # Cline LLM Proxy 自動化維運控制腳本 (cline_agent_kit)
 # =====================================================================
-KIT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-PROXY_SCRIPT="$KIT_DIR/proxy/proxy.py"
+KIT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROXY_SCRIPT="$KIT_DIR/proxy.py"
 LOG_FILE="$KIT_DIR/runtime/proxy.log"
 PID_FILE="$KIT_DIR/runtime/proxy.pid"
 
